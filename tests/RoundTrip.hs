@@ -1,6 +1,9 @@
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE OverloadedStrings #-}
-
+{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE KindSignatures #-}
+{-# LANGUAGE TemplateHaskell #-}
+{-# LANGUAGE TypeApplications #-}
 --------------------------------------------------------------------------------
 -- |
 -- Module      :
@@ -25,6 +28,7 @@ import qualified Data.Aeson as A
 import qualified Data.HashMap.Strict as HM
 import qualified Data.Aeson.KeyMap as AKM
 import Data.Cereal.Instances ()
+import Data.Cereal.TH (makeCereal)
 
 import Test.Framework (Test(),testGroup)
 import Test.Framework.Providers.QuickCheck2 (testProperty)
@@ -33,6 +37,13 @@ import Test.Framework.Providers.QuickCheck2 (testProperty)
 roundTrip :: Eq a => Putter a -> Get a -> a -> Bool
 roundTrip p g a = res == Right a
   where res = runGet g (runPut (p a))
+
+data TestStatus = Active | Inactive
+
+data TestData (status :: TestStatus) = TestData String
+  deriving (Eq, Show)
+
+$(makeCereal ''TestData)
 
 -- | Did a call to 'quickCheckResult' succeed?
 isSuccess :: QC.Result -> Bool
@@ -74,6 +85,11 @@ tests  = testGroup "Round Trip"
     $ roundTrip put get (A.String "abc")
   , testProperty "Value with Object Round Trip "
     $ roundTrip put get (A.Object $ AKM.insert "abc" (A.String "abc") AKM.empty)
+
+  -- datakind test
+   , testProperty "Test DataKinds Round Trip" $
+      roundTrip put get
+        (TestData "abc@123" :: TestData 'Active)
   ]
 
 timeTests :: LocalTime -> UTCTime -> Test
