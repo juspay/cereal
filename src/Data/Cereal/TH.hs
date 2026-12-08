@@ -30,16 +30,16 @@ makeCerealInternal higherKindType name = do
   info <- reifyDatatype name
   case info of
     DatatypeInfo { datatypeName
-                 , datatypeVars -- Not supported yet
+                 , datatypeVars
                  , datatypeCons
                  } -> do
       let
         constrNameStr constructor =
           case (constructorName constructor) of
             Name (OccName occName) _ -> occName
-        instanceType = case higherKindType of
-                        Just v -> AppT (ConT ''Serialize) $ AppT (ConT datatypeName) (ConT v)
-                        _ -> AppT (ConT ''Serialize) $ ConT datatypeName
+        instanceType = AppT (ConT ''Serialize) $ foldl AppT (ConT datatypeName) (map (VarT . tvName) datatypeVars)
+        tvName (PlainTV n _) = n
+        tvName (KindedTV n _ _) = n
         funcDecl =
           [ getDecl, putDecl ]
         putDecl = funD 'put (datatypeCons <&> putClause)
